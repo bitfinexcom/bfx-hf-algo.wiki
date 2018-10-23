@@ -158,13 +158,51 @@ Form layouts can define two of three possible actions, rendered as buttons at th
   actions: ['preview', 'submit']
 ```
 
-### Using a Form Layout
-To use a custom layout, upload it as a custom user setting on the `api:bitfinex_algorithmic_orders` key. Layouts are represented as a map of `{ [layoutID]: [layout] }`:
+## Uploading/Using Layouts
+Once you've created an order form layout, it must be added to the `api:bitfinex_algorithmic_orders` user setting via a call to `updateSettings` using the node API:
 
 ```js
-    return rest.updateSettings({
-      'api:bitfinex_algorithmic_orders': { ... }
-    })
+return await rest.updateSettings({
+  'api:bitfinex_algorithmic_orders': {
+    'custom_ao': { /* JSON spec */ },
+    'another_custom_ao': { /* ... */ }
+  }
+})
+```
+
+Once uploaded, the custom layout will be in Algorithmic Orders section of the `Order Type` dropdown. Generated broadcast payloads have the following structure:
+
+```js
+{
+  type: 'ucm-[action]-[orderType]-req',
+  info: {
+    action, // i.e. 'preview'
+    data, // form data as entered by the user, key'd by field name (or collapsible section name)
+    mid, // request ID
+    orderType // layout ID as provided in the `api:bitfinex_algorithmic_orders` user settings map
+  }
+}
+```
+
+To act upon a payload, receive it via `ws2.onNotification()` and respond with the next consecutive `mid` and a `*-res` notification type to update the UI, i.e:
+
+```js
+{
+  type: 'ucm-preview-customOrderType-res',
+  info: {
+    mid: mid + 1, // see above
+    orders: [{
+      // preview orders
+    }, {
+      // ...
+    }],
+
+    notify: { // processed as a 'ucm-notify-ui' packet
+      type: 'info',
+      message: 'Successfully generated preview'
+    }
+  }
+}
 ```
 
 #### Further Examples
